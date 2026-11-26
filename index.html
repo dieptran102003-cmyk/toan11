@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Mô phỏng: lũy thừa với số mũ thực là giới hạn</title>
+<style>
+:root{--bg:#eef3ff;--card:#fff;--ink:#1b2447;--mut:#5b6486;--line:#c9d6f5;--blue:#2d70b3;--red:#c74440;--navy:#202f5a;--grid:#e1e8fb;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--bg:#10162e;--card:#182042;--ink:#e8ecff;--mut:#9aa6d6;--line:#2f3d78;--blue:#6fa8ff;--red:#ff7b72;--navy:#26356e;--grid:#26305c}}
+:root[data-theme="dark"]{--bg:#10162e;--card:#182042;--ink:#e8ecff;--mut:#9aa6d6;--line:#2f3d78;--blue:#6fa8ff;--red:#ff7b72;--navy:#26356e;--grid:#26305c}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Segoe UI",Arial,sans-serif}
+.w{max-width:1100px;margin:0 auto;padding:12px}
+h1{font-size:19px;margin:0;padding:12px 16px;background:var(--navy);color:#fff;border-radius:14px}
+.ctl{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin:12px 0;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 14px}
+button{font:inherit;border:1px solid var(--blue);background:var(--blue);color:#fff;border-radius:10px;padding:7px 16px;cursor:pointer}
+button.alt{background:transparent;color:var(--blue)}
+input[type=range]{width:200px}label{font-size:14px;color:var(--mut)}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media(max-width:760px){.grid{grid-template-columns:1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:8px}
+.card h2{font-size:14px;margin:2px 6px 6px;color:var(--mut)}
+canvas{width:100%;height:auto;display:block;aspect-ratio:1.15}
+table{width:100%;border-collapse:collapse;font-size:14px;margin-top:12px}
+th,td{border:1px solid var(--line);padding:5px 8px;text-align:center;font-variant-numeric:tabular-nums}
+th{background:var(--navy);color:#fff}tr.cur td{background:rgba(199,68,64,.18);font-weight:700}
+.big{font-size:17px}
+.sc{overflow-x:auto}
+</style></head>
+<body><div class="w">
+<h1>3<sup>r<sub>n</sub></sup> tiến dần tới 3<sup>√2</sup> khi r<sub>n</sub> → √2</h1>
+<div class="ctl">
+  <button id="play">▶ Chạy</button>
+  <button id="reset" class="alt">⟲ Về đầu</button>
+  <label>n = <b id="nv" class="big">1</b> <input id="n" type="range" min="1" max="10" step="1" value="1"></label>
+  <label>Tốc độ <input id="sp" type="range" min="400" max="2500" step="100" value="1300" style="width:110px"></label>
+  <label><input id="tr" type="checkbox" checked> Hiện vết</label>
+  <label>Khung phóng to <select id="zm"><option value="fix">Cố định: rₙ chạy từ 1 → √2</option><option value="auto">Tự thu nhỏ quanh √2</option></select></label>
+</div>
+<div class="grid">
+  <div class="card"><h2>Toàn cảnh: đồ thị y = 3ˣ</h2><canvas id="c1" width="640" height="560"></canvas></div>
+  <div class="card"><h2 id="h2z">Phóng to: rₙ chạy từ 1 đến gần √2</h2><canvas id="c2" width="640" height="560"></canvas></div>
+</div>
+<div class="sc"><table id="tb"></table></div>
+<p style="color:var(--mut);font-size:14px">Dãy hữu tỉ xấp xỉ √2: r₁ = 1; r₂ = 1,4; r₃ = 1,41; r₄ = 1,4142; r₅ = 1,41421; …, r₁₀ = 1,4142135623; … Điểm đỏ là (rₙ; 3^rₙ), điểm đen là (√2; 3^√2). Sai số |3^√2 − 3^rₙ| giảm rất nhanh: đó là ý nghĩa của <b>3<sup>√2</sup> = lim 3<sup>rₙ</sup></b>.</p>
+</div>
+<script>
+const R=[1,1.4,1.41,1.4142,1.41421,1.414213,1.4142135,1.41421356,1.414213562,1.4142135623];
+const S2=Math.SQRT2,L=Math.pow(3,S2);
+let n=1,timer=null;
+const $=id=>document.getElementById(id);
+function css(v){return getComputedStyle(document.documentElement).getPropertyValue(v).trim();}
+function fmt(x){return x.toFixed(9).replace('.',',');}
+function view(c,x0,x1,y0,y1,fn){
+  const ctx=c.getContext('2d'),W=c.width,H=c.height,m={l:92,r:16,t:14,b:40};
+  ctx.clearRect(0,0,W,H);
+  const X=x=>m.l+(x-x0)/(x1-x0)*(W-m.l-m.r), Y=y=>H-m.b-(y-y0)/(y1-y0)*(H-m.t-m.b);
+  ctx.font='15px Arial';ctx.fillStyle=css('--mut');ctx.strokeStyle=css('--grid');ctx.lineWidth=1;
+  const nt=5;
+  for(let i=0;i<=nt;i++){
+    const xv=x0+(x1-x0)*i/nt,yv=y0+(y1-y0)*i/nt;
+    ctx.beginPath();ctx.moveTo(X(xv),m.t);ctx.lineTo(X(xv),H-m.b);ctx.stroke();
+    ctx.beginPath();ctx.moveTo(m.l,Y(yv));ctx.lineTo(W-m.r,Y(yv));ctx.stroke();
+    ctx.textAlign='center';ctx.fillText(lab(xv,x1-x0),X(xv),H-m.b+20);
+    ctx.textAlign='right';ctx.fillText(lab(yv,y1-y0),m.l-6,Y(yv)+5);
+  }
+  ctx.save();ctx.beginPath();ctx.rect(m.l,m.t,W-m.l-m.r,H-m.t-m.b);ctx.clip();
+  // curve
+  ctx.strokeStyle=css('--blue');ctx.lineWidth=3;ctx.beginPath();
+  for(let i=0;i<=300;i++){const x=x0+(x1-x0)*i/300,y=Math.pow(3,x);i?ctx.lineTo(X(x),Y(y)):ctx.moveTo(X(x),Y(y));}
+  ctx.stroke();
+  fn(ctx,X,Y);
+  ctx.restore();
+}
+function lab(v,span){const d=span<0.01?6:span<0.5?4:span<3?2:0;return v.toFixed(d).replace('.',',');}
+function dot(ctx,x,y,r,col,stroke){ctx.beginPath();ctx.arc(x,y,r,0,7);ctx.fillStyle=col;ctx.fill();if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=2;ctx.stroke();}}
+function limit(ctx,X,Y,r){
+  ctx.setLineDash([6,5]);ctx.strokeStyle=css('--ink');ctx.lineWidth=1.3;
+  ctx.beginPath();ctx.moveTo(X(S2),Y(-1e9));ctx.lineTo(X(S2),Y(1e9));ctx.stroke();ctx.setLineDash([]);
+  const p=ctx.fillStyle;ctx.save();ctx.translate(X(S2),Y(L));ctx.rotate(Math.PI/4);ctx.fillStyle=css('--ink');ctx.fillRect(-r,-r,2*r,2*r);ctx.restore();
+}
+function draw(){
+  const red=css('--red'),ink=css('--ink');
+  const tr=$('tr').checked;
+  view($('c1'),0,2.2,0,10,(ctx,X,Y)=>{
+    limit(ctx,X,Y,7);
+    ctx.font='bold 16px Arial';ctx.fillStyle=ink;ctx.textAlign='left';ctx.fillText('(√2; 3^√2)',X(S2)+12,Y(L)+26);
+    if(tr){for(let i=0;i<n-1;i++){dot(ctx,X(R[i]),Y(Math.pow(3,R[i])),5,red);
+      ctx.globalAlpha=.55;}ctx.globalAlpha=1;
+      ctx.strokeStyle=red;ctx.globalAlpha=.4;ctx.lineWidth=2;ctx.beginPath();for(let i=0;i<n;i++){const x=X(R[i]),y=Y(Math.pow(3,R[i]));i?ctx.lineTo(x,y):ctx.moveTo(x,y);}ctx.stroke();ctx.globalAlpha=1;
+      for(let i=0;i<n-1;i++)dot(ctx,X(R[i]),Y(Math.pow(3,R[i])),5,red);}
+    dot(ctx,X(R[n-1]),Y(Math.pow(3,R[n-1])),9,red,ink);
+    ctx.fillStyle=red;ctx.fillText('r'+sub(n),X(R[n-1])-34,Y(Math.pow(3,R[n-1]))-14);
+  });
+  const auto=$('zm').value==='auto';
+  $('h2z').textContent=auto?'Phóng to quanh x = √2 (khung tự thu nhỏ khi n tăng)':'Phóng to: rₙ chạy từ 1 đến gần √2 (khung cố định)';
+  const d=Math.max(S2-R[n-1],1e-9),h=d*1.6,sl=Math.log(3)*L;
+  const win=auto?[S2-h,S2+h*0.6,L-h*sl*1.0,L+h*sl*0.7]:[0.95,1.47,2.8,5.0];
+  view($('c2'),win[0],win[1],win[2],win[3],(ctx,X,Y)=>{
+    limit(ctx,X,Y,8);
+    ctx.font='bold 15px Arial';ctx.fillStyle=ink;ctx.textAlign=auto?'left':'right';ctx.fillText('(√2; 3^√2)',auto?X(S2)+12:X(S2)-12,Y(L)+(auto?24:36));
+    if(tr){ctx.strokeStyle=red;ctx.globalAlpha=.4;ctx.lineWidth=2;ctx.beginPath();for(let i=0;i<n;i++){const x=X(R[i]),y=Y(Math.pow(3,R[i]));i?ctx.lineTo(x,y):ctx.moveTo(x,y);}ctx.stroke();ctx.globalAlpha=1;
+      for(let i=0;i<n-1;i++){const x=X(R[i]);dot(ctx,x,Y(Math.pow(3,R[i])),5,red);if(!auto&&i<4){ctx.font='13px Arial';ctx.fillStyle=red;ctx.textAlign='center';ctx.fillText('r'+sub(i+1),x,Y(Math.pow(3,R[i]))+22);}}}
+    dot(ctx,X(R[n-1]),Y(Math.pow(3,R[n-1])),9,red,ink);
+    if(!auto){ctx.font='bold 15px Arial';ctx.fillStyle=red;ctx.textAlign='right';ctx.fillText('r'+sub(n)+' = '+String(R[n-1]).replace('.',','),X(R[n-1])-16,Y(Math.pow(3,R[n-1]))-6);}
+  });
+  $('nv').textContent=n;$('n').value=n;
+  let h2='<tr><th>n</th><th>rₙ</th><th>3^rₙ</th><th>Sai số |3^√2 − 3^rₙ|</th></tr>';
+  for(let i=0;i<10;i++){const v=Math.pow(3,R[i]);h2+=`<tr class="${i==n-1?'cur':''}" style="${i>n-1?'opacity:.35':''}"><td>${i+1}</td><td>${String(R[i]).replace('.',',')}</td><td>${fmt(v)}</td><td>${(L-v).toExponential(2).replace('.',',')}</td></tr>`;}
+  h2+=`<tr><td></td><td>√2</td><td><b>${fmt(L)}</b></td><td>0</td></tr>`;
+  $('tb').innerHTML=h2;
+}
+function sub(i){return i==10?'₁₀':'₀₁₂₃₄₅₆₇₈₉'[i];}
+function stop(){clearInterval(timer);timer=null;$('play').textContent='▶ Chạy';}
+function start(){if(n>=10)n=1;draw();$('play').textContent='⏸ Dừng';timer=setInterval(()=>{if(n>=10){stop();return;}n++;draw();},+$('sp').value);}
+$('play').onclick=()=>timer?stop():start();
+$('reset').onclick=()=>{stop();n=1;draw();};
+$('n').oninput=e=>{stop();n=+e.target.value;draw();};
+$('tr').onchange=draw;$('zm').onchange=draw;$('sp').oninput=()=>{if(timer){stop();start();}};
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change',draw);
+draw();
+</script></body></html>
